@@ -98,7 +98,7 @@ An API key is optional, but recommended to avoid the stricter anonymous rate lim
 
 MineSkin may be temporarily unavailable or rate-limited. In that case, the extension logs the failure and automatically uses the player's official Mojang skin instead.
 
-Generated custom skin properties are cached in `cache/` for 30 days. Updating the configured source URL, PNG path, or model creates a different cache entry.
+Generated custom skin properties are cached in `cache/` for 30 days. Changing a local PNG's contents, the configured source URL, or the model creates a different cache entry. Restart Login-Hall after editing `skins.properties`.
 
 ## Logs
 
