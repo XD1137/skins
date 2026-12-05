@@ -103,7 +103,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                     player.sendMessage(Component.text("§c用法：/skin url <http(s)图片URL>"));
                     return;
                 }
-                CustomSkinSource source = new CustomSkinSource(CustomSkinSource.Type.URL, null, parts[1], "unknown");
+                CustomSkinSource source = new CustomSkinSource(CustomSkinSource.Type.URL, parts[1], "unknown");
                 generateAndApply(player, source);
             }
             case "reset" -> {
