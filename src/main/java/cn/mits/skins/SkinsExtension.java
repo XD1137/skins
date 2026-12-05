@@ -1,9 +1,10 @@
 package cn.mits.skins;
 
 import net.minestom.server.MinecraftServer;
+import net.minestom.server.command.builder.Command;
+import net.minestom.server.command.builder.arguments.ArgumentType;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.PlayerSkin;
-import net.minestom.server.event.player.PlayerCommandEvent;
 import net.minestom.server.event.player.PlayerSkinInitEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.kyori.adventure.text.Component;
@@ -59,22 +60,53 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
             });
         });
 
-        MinecraftServer.getGlobalEventHandler().addListener(PlayerCommandEvent.class, event -> {
-            String command = event.getCommand().trim();
-            if (!command.equalsIgnoreCase("skin") && !command.toLowerCase(Locale.ROOT).startsWith("skin ")) return;
-            event.setCancelled(true);
-            handleCommand(event.getPlayer(), command.substring(Math.min(command.length(), 4)).trim());
+        registerCommands();
+        System.out.println("[Skins] Enabled for Login-Hall lobby only.");
+    }
+
+    /**
+     * Register a real Minestom command tree so clients can discover and
+     * complete /skin subcommands instead of relying on chat-event parsing.
+     */
+    private void registerCommands() {
+        Command skin = new Command("skin");
+        skin.setDefaultExecutor((sender, context) -> {
+            if (sender instanceof Player player) showHelp(player);
         });
 
-        System.out.println("[Skins] Enabled for Login-Hall lobby only.");
+        var setLiteral = ArgumentType.Literal("set");
+        var playerName = ArgumentType.Word("player");
+        skin.addSyntax((sender, context) -> {
+            if (sender instanceof Player player) {
+                handleCommand(player, "set " + context.get(playerName));
+            }
+        }, setLiteral, playerName);
+
+        var urlLiteral = ArgumentType.Literal("url");
+        var skinUrl = ArgumentType.Word("url");
+        skin.addSyntax((sender, context) -> {
+            if (sender instanceof Player player) {
+                handleCommand(player, "url " + context.get(skinUrl));
+            }
+        }, urlLiteral, skinUrl);
+
+        skin.addSyntax((sender, context) -> {
+            if (sender instanceof Player player) handleCommand(player, "reset");
+        }, ArgumentType.Literal("reset"));
+
+        MinecraftServer.getCommandManager().register(skin);
+    }
+
+    private void showHelp(Player player) {
+        player.sendMessage(Component.text("§e/skin set <正版玩家名> §7- 使用正版账号皮肤"));
+        player.sendMessage(Component.text("§e/skin url <图片URL> §7- 使用网络皮肤"));
+        player.sendMessage(Component.text("§e/skin reset §7- 恢复自己的正版皮肤"));
     }
 
     private void handleCommand(Player player, String args) {
         String[] parts = args.isBlank() ? new String[0] : args.split("\\s+", 2);
         if (parts.length == 0) {
-            player.sendMessage(Component.text("§e/skin set <正版玩家名> §7- 使用正版账号皮肤"));
-            player.sendMessage(Component.text("§e/skin url <图片URL> §7- 使用网络皮肤"));
-            player.sendMessage(Component.text("§e/skin reset §7- 恢复自己的正版皮肤"));
+            showHelp(player);
             return;
         }
         switch (parts[0].toLowerCase(Locale.ROOT)) {
@@ -123,7 +155,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                     player.sendMessage(Component.text("§a已恢复自己的正版皮肤。"));
                 });
             }
-            default -> player.sendMessage(Component.text("§c未知子命令。输入 /skin 查看帮助。"));
+            default -> showHelp(player);
         }
     }
 
