@@ -74,7 +74,7 @@ final class CustomSkinConfig {
             if (!target.startsWith("https://") && !target.startsWith("http://")) {
                 throw new IllegalArgumentException("Custom skin URL must use HTTP or HTTPS: " + target);
             }
-            return new CustomSkinSource(CustomSkinSource.Type.URL, null, target, variant);
+            return new CustomSkinSource(CustomSkinSource.Type.URL, target, variant);
         }
         throw new IllegalArgumentException("Unsupported custom skin source for " + username + ": " + type
                 + ". Only URL skins are supported.");
