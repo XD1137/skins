@@ -44,10 +44,16 @@ final class MineSkinClient {
         if (skin == null) {
             JsonObject job = response.has("job") && response.get("job").isJsonObject()
                     ? response.getAsJsonObject("job") : null;
-            if (job == null || !job.has("id")) {
-                throw new IOException("MineSkin response contains neither a completed skin nor a job ID.");
+            if (job == null) {
+                throw new IOException("MineSkin response contains neither a completed skin nor a job.");
             }
-            String jobId = job.get("id").getAsString();
+            String jobId = firstString(job, "id", "uuid", "jobId");
+            if (jobId == null && response.has("jobId") && response.get("jobId").isJsonPrimitive()) {
+                jobId = response.get("jobId").getAsString();
+            }
+            if (jobId == null) {
+                throw new IOException("MineSkin response contains a job without an ID: " + job);
+            }
             skin = awaitJob(jobId);
         }
 
@@ -112,6 +118,15 @@ final class MineSkinClient {
                 .header("User-Agent", "NekoGate-Skins/1.1");
         if (!apiKey.isBlank()) builder.header("Authorization", "Bearer " + apiKey);
         return builder;
+    }
+
+    private static String firstString(JsonObject object, String... keys) {
+        for (String key : keys) {
+            if (object.has(key) && object.get(key).isJsonPrimitive()) {
+                return object.get(key).getAsString();
+            }
+        }
+        return null;
     }
 
     private JsonObject awaitJob(String jobId) throws Exception {
