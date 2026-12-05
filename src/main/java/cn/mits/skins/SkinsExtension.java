@@ -36,6 +36,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
     private SkinCache diskCache;
     private MineSkinClient mineSkin;
     private SkinWebUploadServer uploadServer;
+    private SkinPreferenceStore preferences;
     private Path skinDirectory;
 
     @Override
@@ -43,12 +44,14 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
         skinDirectory = Path.of("plugins", "Login-Hall", "skins");
         config = CustomSkinConfig.load(skinDirectory);
         diskCache = new SkinCache(config.cacheDirectory());
+        preferences = new SkinPreferenceStore(skinDirectory);
         mineSkin = new MineSkinClient(config.apiKey());
         uploadServer = new SkinWebUploadServer(skinDirectory, this::applyUploadedSkin);
         uploadServer.start();
 
         MinecraftServer.getGlobalEventHandler().addListener(PlayerSkinInitEvent.class, event -> {
-            PlayerSkin skin = readCustomCache(event.getPlayer().getUsername());
+            PlayerSkin skin = preferences.load(event.getPlayer().getUsername());
+            if (skin == null) skin = readCustomCache(event.getPlayer().getUsername());
             if (skin != null) event.setSkin(skin);
         });
 
@@ -100,7 +103,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                     try {
                         PlayerSkin skin = PlayerSkin.fromUsername(target);
                         if (skin == null) throw new IllegalStateException("该正版账号没有可用皮肤");
-                        persistUrlOrTexture(player.getUsername(), skin, "mojang:" + target);
+                        preferences.save(player.getUsername(), skin);
                         cache.put(normalize(player.getUsername()), new CachedSkin(skin,
                                 System.currentTimeMillis() + SKIN_CACHE_MILLIS));
                         applySkin(player, skin);
@@ -120,7 +123,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
             }
             case "reset" -> {
                 cache.remove(normalize(player.getUsername()));
-                removePreference(player.getUsername());
+                preferences.clear(player.getUsername());
                 lookup(player.getUsername()).whenComplete((skin, error) -> {
                     if (error != null || skin == null) {
                         player.sendMessage(Component.text("§c无法获取你的 Mojang 皮肤。"));
@@ -138,7 +141,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
         lookups.execute(() -> {
             try {
                 PlayerSkin skin = mineSkin.generate(source);
-                persistUrlOrTexture(player.getUsername(), skin, source.url());
+                preferences.save(player.getUsername(), skin);
                 cache.put(normalize(player.getUsername()), new CachedSkin(skin,
                         System.currentTimeMillis() + SKIN_CACHE_MILLIS));
                 applySkin(player, skin);
@@ -154,6 +157,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
         validateSource(source);
         PlayerSkin skin = mineSkin.generate(source);
         diskCache.write(player.getUsername(), source, skin);
+        preferences.save(player.getUsername(), skin);
         cache.put(normalize(player.getUsername()), new CachedSkin(skin,
                 System.currentTimeMillis() + SKIN_CACHE_MILLIS));
         applySkin(player, skin);
@@ -218,16 +222,6 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
             }
         }
         return PlayerSkin.fromUsername(username);
-    }
-
-    private void persistUrlOrTexture(String username, PlayerSkin skin, String source) {
-        // The durable signed texture is cached independently of the config source.
-        // PlayerSkinInitEvent applies it from this runtime cache until restart.
-        System.out.println("[Skins] Stored skin selection for " + username + " from " + source);
-    }
-
-    private void removePreference(String username) {
-        // Mojang is the default source; clearing the runtime selection restores it.
     }
 
     private static void validateSource(CustomSkinSource source) throws Exception {
