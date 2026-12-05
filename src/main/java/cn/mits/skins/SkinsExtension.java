@@ -8,10 +8,6 @@ import net.minestom.server.event.player.PlayerSkinInitEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.kyori.adventure.text.Component;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,19 +31,15 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
     private CustomSkinConfig config;
     private SkinCache diskCache;
     private MineSkinClient mineSkin;
-    private SkinWebUploadServer uploadServer;
     private SkinPreferenceStore preferences;
-    private Path skinDirectory;
 
     @Override
     public void onEnable() throws Exception {
-        skinDirectory = Path.of("plugins", "Login-Hall", "skins");
+        var skinDirectory = java.nio.file.Path.of("plugins", "Login-Hall", "skins");
         config = CustomSkinConfig.load(skinDirectory);
         diskCache = new SkinCache(config.cacheDirectory());
         preferences = new SkinPreferenceStore(skinDirectory);
         mineSkin = new MineSkinClient(config.apiKey());
-        uploadServer = new SkinWebUploadServer(skinDirectory, this::applyUploadedSkin);
-        uploadServer.start();
 
         MinecraftServer.getGlobalEventHandler().addListener(PlayerSkinInitEvent.class, event -> {
             PlayerSkin skin = preferences.load(event.getPlayer().getUsername());
@@ -75,27 +67,20 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
         });
 
         System.out.println("[Skins] Enabled for Login-Hall lobby only.");
-        System.out.println("[Skins] Web upload endpoint: " + uploadServer.publicBaseUrl());
     }
 
     private void handleCommand(Player player, String args) {
         String[] parts = args.isBlank() ? new String[0] : args.split("\\s+", 2);
         if (parts.length == 0) {
-            player.sendMessage(Component.text("§e/skin set <玩家名> §7- 使用正版玩家皮肤"));
-            player.sendMessage(Component.text("§e/skin upimage §7- 打开网页上传 PNG"));
-            player.sendMessage(Component.text("§e/skin url <图片URL> §7- 设置网络皮肤"));
-            player.sendMessage(Component.text("§e/skin reset §7- 恢复自己的 Mojang 皮肤"));
+            player.sendMessage(Component.text("§e/skin set <正版玩家名> §7- 使用正版账号皮肤"));
+            player.sendMessage(Component.text("§e/skin url <图片URL> §7- 使用网络皮肤"));
+            player.sendMessage(Component.text("§e/skin reset §7- 恢复自己的正版皮肤"));
             return;
         }
         switch (parts[0].toLowerCase(Locale.ROOT)) {
-            case "upimage" -> {
-                String url = uploadServer.createUploadLink(player);
-                player.sendMessage(Component.text("§a打开网页上传皮肤（链接 10 分钟内有效）："));
-                player.sendMessage(Component.text("§b" + url));
-            }
             case "set" -> {
                 if (parts.length < 2 || parts[1].isBlank()) {
-                    player.sendMessage(Component.text("§c用法：/skin set <玩家名>"));
+                    player.sendMessage(Component.text("§c用法：/skin set <正版玩家名>"));
                     return;
                 }
                 String target = parts[1].trim();
@@ -109,7 +94,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                         applySkin(player, skin);
                         player.sendMessage(Component.text("§a已应用 " + target + " 的正版皮肤。"));
                     } catch (Exception error) {
-                        player.sendMessage(Component.text("§c获取皮肤失败：" + error.getMessage()));
+                        player.sendMessage(Component.text("§c获取正版皮肤失败：" + error.getMessage()));
                     }
                 });
             }
@@ -122,15 +107,20 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                 generateAndApply(player, source);
             }
             case "reset" -> {
+                try {
+                    preferences.clear(player.getUsername());
+                } catch (Exception error) {
+                    player.sendMessage(Component.text("§c重置失败：" + error.getMessage()));
+                    return;
+                }
                 cache.remove(normalize(player.getUsername()));
-                preferences.clear(player.getUsername());
                 lookup(player.getUsername()).whenComplete((skin, error) -> {
                     if (error != null || skin == null) {
-                        player.sendMessage(Component.text("§c无法获取你的 Mojang 皮肤。"));
+                        player.sendMessage(Component.text("§c无法获取你的正版皮肤。"));
                         return;
                     }
                     applySkin(player, skin);
-                    player.sendMessage(Component.text("§a已恢复 Mojang 正版皮肤。"));
+                    player.sendMessage(Component.text("§a已恢复自己的正版皮肤。"));
                 });
             }
             default -> player.sendMessage(Component.text("§c未知子命令。输入 /skin 查看帮助。"));
@@ -150,18 +140,6 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                 player.sendMessage(Component.text("§c皮肤生成失败：" + error.getMessage()));
             }
         });
-    }
-
-    private void applyUploadedSkin(Player player, Path png) throws Exception {
-        CustomSkinSource source = new CustomSkinSource(CustomSkinSource.Type.PNG, png, null, "unknown");
-        validateSource(source);
-        PlayerSkin skin = mineSkin.generate(source);
-        diskCache.write(player.getUsername(), source, skin);
-        preferences.save(player.getUsername(), skin);
-        cache.put(normalize(player.getUsername()), new CachedSkin(skin,
-                System.currentTimeMillis() + SKIN_CACHE_MILLIS));
-        applySkin(player, skin);
-        player.sendMessage(Component.text("§a网页上传成功，皮肤已应用！"));
     }
 
     private void applySkin(Player player, PlayerSkin skin) {
@@ -213,25 +191,14 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
             PlayerSkin saved = diskCache.read(username, source);
             if (saved != null) return saved;
             try {
-                validateSource(source);
                 PlayerSkin generated = mineSkin.generate(source);
                 diskCache.write(username, source, generated);
                 return generated;
             } catch (Exception error) {
-                System.err.println("[Skins] Custom skin failed; falling back to Mojang: " + error);
+                System.err.println("[Skins] URL skin failed; falling back to Mojang: " + error);
             }
         }
         return PlayerSkin.fromUsername(username);
-    }
-
-    private static void validateSource(CustomSkinSource source) throws Exception {
-        if (source.type() != CustomSkinSource.Type.PNG) return;
-        if (Files.size(source.image()) > 2 * 1024 * 1024) throw new IllegalArgumentException("PNG 最大 2 MiB");
-        BufferedImage image = ImageIO.read(source.image().toFile());
-        if (image == null || image.getWidth() != 64
-                || (image.getHeight() != 64 && image.getHeight() != 32)) {
-            throw new IllegalArgumentException("皮肤 PNG 必须为 64x64 或 64x32");
-        }
     }
 
     private static String normalize(String username) {
@@ -240,7 +207,6 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
 
     @Override
     public void onDisable() {
-        if (uploadServer != null) uploadServer.close();
         lookups.shutdownNow();
         pending.clear();
         cache.clear();
