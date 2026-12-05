@@ -86,22 +86,33 @@ public final class SkinsExtension implements LobbyExtension {
 
     private CompletableFuture<PlayerSkin> lookup(String username) {
         String key = normalize(username);
-        return pending.computeIfAbsent(key, ignored -> {
-            CompletableFuture<PlayerSkin> future = new CompletableFuture<>();
+        CompletableFuture<PlayerSkin> existing = pending.get(key);
+        if (existing != null) return existing;
+
+        CompletableFuture<PlayerSkin> created = new CompletableFuture<>();
+        existing = pending.putIfAbsent(key, created);
+        if (existing != null) return existing;
+
+        // Submit only after publishing the future, so a fast lookup cannot finish
+        // and try to remove itself before it has entered the pending map.
+        try {
             lookups.execute(() -> {
                 try {
                     PlayerSkin skin = PlayerSkin.fromUsername(username);
                     long ttl = skin == null ? MISS_CACHE_MILLIS : SKIN_CACHE_MILLIS;
                     cache.put(key, new CachedSkin(skin, System.currentTimeMillis() + ttl));
-                    future.complete(skin);
+                    created.complete(skin);
                 } catch (Throwable error) {
-                    future.completeExceptionally(error);
+                    created.completeExceptionally(error);
                 } finally {
-                    pending.remove(key, future);
+                    pending.remove(key, created);
                 }
             });
-            return future;
-        });
+        } catch (RuntimeException error) {
+            pending.remove(key, created);
+            created.completeExceptionally(error);
+        }
+        return created;
     }
 
     private static String normalize(String username) {
