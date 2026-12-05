@@ -29,3 +29,11 @@ jobs:
 
       - name: Build plugin
         run: gradle build
+
+      - name: Upload plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: skins-plugin
+          path: build/libs/skins-plugin.jar
+          if-no-files-found: error
+          retention-days: 14
