@@ -7,23 +7,16 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Properties;
 
-/**
- * Per-player custom skin settings for the Login-Hall lobby.
- *
- * File: plugins/Login-Hall/skins/skins.properties
- */
+/** Per-player URL skin settings for the Login-Hall lobby. */
 final class CustomSkinConfig {
-    private final Path directory;
     private final Properties properties;
 
-    private CustomSkinConfig(Path directory, Properties properties) {
-        this.directory = directory;
+    private CustomSkinConfig(Properties properties) {
         this.properties = properties;
     }
 
     static CustomSkinConfig load(Path directory) throws IOException {
         Files.createDirectories(directory);
-        Files.createDirectories(directory.resolve("players"));
         Files.createDirectories(directory.resolve("cache"));
         Path file = directory.resolve("skins.properties");
         if (Files.notExists(file)) {
@@ -32,9 +25,7 @@ final class CustomSkinConfig {
                     # Create a key at https://account.mineskin.org/keys
                     mineskin.api-key=
 
-                    # Per-player overrides (Minecraft username is case-insensitive).
-                    # PNG files belong in plugins/Login-Hall/skins/players/
-                    # skin.MITS_CN=png:players/MITS_CN.png
+                    # Per-player URL overrides (Minecraft username is case-insensitive).
                     # skin.Example=url:https://example.com/skin.png
                     # Optional model: classic, slim, or unknown (auto detect).
                     # skin.Example.variant=slim
@@ -45,7 +36,7 @@ final class CustomSkinConfig {
         try (Reader reader = Files.newBufferedReader(file)) {
             properties.load(reader);
         }
-        return new CustomSkinConfig(directory.toAbsolutePath().normalize(), properties);
+        return new CustomSkinConfig(properties);
     }
 
     String apiKey() {
@@ -69,7 +60,7 @@ final class CustomSkinConfig {
         int separator = value.indexOf(':');
         if (separator <= 0 || separator == value.length() - 1) {
             throw new IllegalArgumentException("Invalid custom skin entry for " + username
-                    + ". Expected png:path or url:https://...");
+                    + ". Expected url:https://...");
         }
 
         String type = value.substring(0, separator).trim().toLowerCase(Locale.ROOT);
@@ -79,23 +70,17 @@ final class CustomSkinConfig {
             throw new IllegalArgumentException("Invalid skin variant for " + username + ": " + variant);
         }
 
-        if (type.equals("png")) {
-            Path image = directory.resolve(target).normalize();
-            if (!image.startsWith(directory)) {
-                throw new IllegalArgumentException("Custom skin PNG path escapes the skins directory: " + target);
-            }
-            return new CustomSkinSource(CustomSkinSource.Type.PNG, image, null, variant);
-        }
         if (type.equals("url")) {
             if (!target.startsWith("https://") && !target.startsWith("http://")) {
                 throw new IllegalArgumentException("Custom skin URL must use HTTP or HTTPS: " + target);
             }
-            return new CustomSkinSource(CustomSkinSource.Type.URL, null, target, variant);
+            return new CustomSkinSource(CustomSkinSource.Type.URL, target, variant);
         }
-        throw new IllegalArgumentException("Unsupported custom skin source for " + username + ": " + type);
+        throw new IllegalArgumentException("Unsupported custom skin source for " + username + ": " + type
+                + ". Only URL skins are supported.");
     }
 
     Path cacheDirectory() {
-        return directory.resolve("cache");
+        return Path.of("plugins", "Login-Hall", "skins", "cache");
     }
 }

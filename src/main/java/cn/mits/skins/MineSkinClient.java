@@ -5,19 +5,16 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minestom.server.entity.PlayerSkin;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.Duration;
-import java.util.UUID;
 
 /**
- * Converts custom PNG/URL images into Mojang-compatible signed texture properties.
+ * Converts public image URLs into Mojang-compatible signed texture properties.
  * MineSkin owns the signing operation; the returned value/signature are passed
  * unchanged to Minestom.
  */
@@ -34,9 +31,7 @@ final class MineSkinClient {
     }
 
     PlayerSkin generate(CustomSkinSource source) throws Exception {
-        HttpRequest request = source.type() == CustomSkinSource.Type.PNG
-                ? pngRequest(source)
-                : urlRequest(source);
+        HttpRequest request = urlRequest(source);
         JsonObject response = send(request);
         JsonObject skin = response.has("skin") && response.get("skin").isJsonObject()
                 ? response.getAsJsonObject("skin") : null;
@@ -76,39 +71,6 @@ final class MineSkinClient {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
                 .build();
-    }
-
-    private HttpRequest pngRequest(CustomSkinSource source) throws IOException {
-        if (Files.notExists(source.image()) || !Files.isRegularFile(source.image())) {
-            throw new IOException("Custom skin PNG does not exist: " + source.image());
-        }
-        long size = Files.size(source.image());
-        if (size <= 0 || size > 2 * 1024 * 1024) {
-            throw new IOException("Custom skin PNG must be between 1 byte and 2 MiB.");
-        }
-
-        String boundary = "----NekoGateSkin" + UUID.randomUUID().toString().replace("-", "");
-        ByteArrayOutputStream body = new ByteArrayOutputStream();
-        writeField(body, boundary, "variant", source.variant());
-        writeField(body, boundary, "visibility", "unlisted");
-
-        body.write(("--" + boundary + "\r\n"
-                + "Content-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\n"
-                + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        body.write(Files.readAllBytes(source.image()));
-        body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-
-        return requestBuilder(QUEUE_URI)
-                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
-                .build();
-    }
-
-    private static void writeField(ByteArrayOutputStream body, String boundary,
-                                   String name, String value) throws IOException {
-        body.write(("--" + boundary + "\r\n"
-                + "Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n"
-                + value + "\r\n").getBytes(StandardCharsets.UTF_8));
     }
 
     private HttpRequest.Builder requestBuilder(URI uri) {
