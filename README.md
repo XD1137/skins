@@ -2,111 +2,71 @@
 
 A Login-Hall-only skin extension for the embedded Minestom lobby used by NekoProxy.
 
-## Scope
+## Features
 
-- Runs only inside Login-Hall's embedded Minestom server.
-- Per-player custom skins from local PNG files or public image URLs take priority.
-- Custom images are converted into signed Minecraft texture properties by MineSkin.
-- If custom skin generation fails, the extension falls back to the player's official Mojang skin.
-- If the account has no official skin, Minestom's normal default skin behavior is preserved.
-- Does not change UUIDs, authentication, names, or skins on the normal game backend.
-- All Mojang and MineSkin requests run asynchronously, off the lobby login thread.
-- Generated custom texture properties are cached on disk for 30 days.
-- Official Mojang skin lookups are cached in memory for 6 hours.
+- `/skin set <player>`: use a Mojang account's official skin.
+- `/skin upimage`: create a one-time browser upload link for a PNG skin.
+- `/skin url <http(s)-url>`: use a remote skin PNG.
+- `/skin reset`: restore the player's own Mojang skin.
+- Player-selected signed textures are persisted and applied after reconnect.
+- PNG validation: 64x64 or legacy 64x32, maximum 2 MiB.
+- Custom images are signed by MineSkin and cached locally.
+- If automatic custom-skin lookup fails, the existing Mojang fallback remains available.
+- Runs only in Login-Hall; no normal backend server skin or authentication changes.
 
-## Requirements
+## Requirements and build
 
-- Login-Hall with the lobby extension loader (PR #7)
+- Login-Hall with lobby extension loader
 - Java 25
 - Minecraft Java 1.21.11 embedded Minestom lobby
-
-## Build
 
 ```bash
 gradle clean build
 ```
 
-Output:
+Output: `build/libs/skins-plugin.jar`
 
-```
-build/libs/skins-plugin.jar
-```
+Install it in `plugins/Login-Hall/extensions/skins-plugin.jar`, then restart NekoProxy.
 
-## Install
+## Commands
 
-Put `skins-plugin.jar` in:
+| Command | Description |
+|---|---|
+| `/skin` | Show help |
+| `/skin set <player>` | Copy a player's official Mojang skin |
+| `/skin upimage` | Generate a one-time browser upload URL |
+| `/skin url <url>` | Apply a publicly accessible HTTP(S) skin PNG |
+| `/skin reset` | Clear the saved selection and use own Mojang skin |
 
-```
-plugins/Login-Hall/extensions/skins-plugin.jar
-```
+## Browser upload setup
 
-Restart NekoProxy. The startup log should contain:
-
-```
-[Login-Hall] Enabled extension: cn.mits.skins.SkinsExtension
-[Skins] Enabled for Login-Hall lobby only.
-```
-
-## Custom skin configuration
-
-On first startup, the plugin creates:
-
-```
-plugins/Login-Hall/skins/
-├── skins.properties
-├── players/
-└── cache/
-```
-
-Edit `skins.properties`:
+On first startup, `plugins/Login-Hall/skins/skins.properties` is created. The web uploader listens on port 25580 by default.
 
 ```properties
-# Optional MineSkin API key. Recommended for higher rate limits.
-# Create a key at https://account.mineskin.org/keys
+# Bind address for the upload HTTP server
+upload.bind=0.0.0.0
+upload.port=25580
+
+# IMPORTANT: Set this to an address players can reach in their browsers.
+# Example: http://play.example.com:25580
+upload.public-base-url=http://localhost:25580
+
+# MineSkin API key is optional but recommended
 mineskin.api-key=
-
-# Local PNG skin. Put the image in plugins/Login-Hall/skins/players/
-skin.MITS_CN=png:players/MITS_CN.png
-
-# Direct HTTP(S) URL to a PNG skin image
-skin.Example=url:https://example.com/skins/example.png
-
-# Optional model override: unknown, classic, or slim
-skin.Example.variant=slim
 ```
 
-Player names in `skin.<username>` are case-insensitive. Each configured entry overrides that player's Mojang skin. Remove the entry to return to the official Mojang skin.
+Forward the configured upload port to the NekoProxy host if players connect from outside your LAN. Set `upload.public-base-url` to the public hostname/IP and port; do not leave localhost for remote players.
 
-### PNG requirements
+When a player runs `/skin upimage`, the plugin prints a random, one-time URL that expires after 10 minutes. The browser accepts a PNG up to 2 MiB. The server validates the image dimensions before requesting a signed texture from MineSkin. A successful upload is saved under `plugins/Login-Hall/skins/preferences/` and applied in the lobby.
 
-- PNG format
-- 64x64 or legacy 64x32 pixels
-- Maximum file size: 2 MiB
-- Place local files under `plugins/Login-Hall/skins/`; paths outside this directory are rejected.
+The upload token is random and single-use. Treat the URL as a password: anyone holding it can upload a skin for that player until it expires or is used.
 
-### URL requirements
+## URL and Mojang skins
 
-- Publicly accessible HTTP or HTTPS image URL.
-- The image must be a Minecraft skin PNG (64x64 or 64x32).
-- MineSkin downloads and signs the image; the URL itself is not sent to Minecraft clients.
+`/skin url` accepts public HTTP(S) URLs to Minecraft skin PNG files. MineSkin downloads and signs the image; the URL itself is not sent to clients.
 
-### MineSkin API
+`/skin set` fetches the named Mojang profile skin. `/skin reset` removes the saved override and restores the player's own Mojang skin.
 
-Custom skins need a signed texture property for Minecraft clients. The extension submits local PNG files or image URLs to MineSkin's `POST /v2/queue` endpoint and polls the returned job when generation is not immediate.
+## Scope
 
-An API key is optional, but recommended to avoid the stricter anonymous rate limits. Configure it with `mineskin.api-key`. Do not publish your API key.
-
-MineSkin may be temporarily unavailable or rate-limited. In that case, the extension logs the failure and automatically uses the player's official Mojang skin instead.
-
-Generated custom skin properties are cached in `cache/` for 30 days. Changing a local PNG's contents, the configured source URL, or the model creates a different cache entry. Restart Login-Hall after editing `skins.properties`.
-
-## Logs
-
-```
-[Skins] Enabled for Login-Hall lobby only.
-[Skins] Custom skin config: plugins/Login-Hall/skins/skins.properties
-[Skins] Generated custom skin for MITS_CN
-[Skins] Applied skin for MITS_CN
-```
-
-This extension is not loaded by ViaProxy's global plugin loader or by NekoGate. It is loaded only from Login-Hall's `extensions/` directory.
+The extension is loaded only by Login-Hall from `plugins/Login-Hall/extensions/`. It is not loaded by ViaProxy's global plugin loader or NekoGate and does not affect backend game servers.
