@@ -54,7 +54,15 @@ final class CustomSkinConfig {
 
     CustomSkinSource sourceFor(String username) {
         String prefix = "skin." + username;
-        String configured = properties.getProperty(prefix);
+        String configured = null;
+        String variantValue = "unknown";
+        for (String propertyName : properties.stringPropertyNames()) {
+            if (propertyName.equalsIgnoreCase(prefix)) {
+                configured = properties.getProperty(propertyName);
+            } else if (propertyName.equalsIgnoreCase(prefix + ".variant")) {
+                variantValue = properties.getProperty(propertyName, "unknown");
+            }
+        }
         if (configured == null || configured.isBlank()) return null;
 
         String value = configured.trim();
@@ -66,7 +74,7 @@ final class CustomSkinConfig {
 
         String type = value.substring(0, separator).trim().toLowerCase(Locale.ROOT);
         String target = value.substring(separator + 1).trim();
-        String variant = properties.getProperty(prefix + ".variant", "unknown").trim().toLowerCase(Locale.ROOT);
+        String variant = variantValue.trim().toLowerCase(Locale.ROOT);
         if (!variant.equals("unknown") && !variant.equals("classic") && !variant.equals("slim")) {
             throw new IllegalArgumentException("Invalid skin variant for " + username + ": " + variant);
         }
