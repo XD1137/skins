@@ -91,7 +91,7 @@ final class MineSkinClient {
         return null;
     }
 
-    private JsonObject awaitJob(String jobId) throws Exception {
+    private JsonObject awaitJob(String jobId) throws IOException, InterruptedException {
         URI uri = URI.create("https://api.mineskin.org/v2/queue/" + jobId);
         long deadline = System.nanoTime() + Duration.ofSeconds(90).toNanos();
         while (System.nanoTime() < deadline) {
