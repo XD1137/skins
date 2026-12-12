@@ -63,3 +63,21 @@ Supported variants are `unknown`, `classic`, and `slim`.
 ## Scope
 
 The extension is loaded only by Login-Hall from `plugins/Login-Hall/extensions/`. It is not loaded by ViaProxy's global plugin loader or NekoGate and does not affect backend game servers.
+
+
+## Build
+
+Publish the Login-Hall SPI API 1.1.0 artifact to Maven local from the current `Login-Hall` checkout:
+
+```sh
+gradle -p ../Login-Hall publishToMavenLocal
+```
+
+Then build this extension:
+
+```sh
+gradle clean build
+```
+
+The extension compiles against `cn.mits:login-hall-api:1.1.0`; the parent Login-Hall classloader supplies the API at runtime, and the API classes are not bundled in this JAR.
+

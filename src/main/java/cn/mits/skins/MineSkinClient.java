@@ -30,7 +30,7 @@ final class MineSkinClient {
         this.apiKey = apiKey;
     }
 
-    PlayerSkin generate(CustomSkinSource source) throws Exception {
+    PlayerSkin generate(CustomSkinSource source) throws IOException, InterruptedException {
         HttpRequest request = urlRequest(source);
         JsonObject response = send(request);
         JsonObject skin = response.has("skin") && response.get("skin").isJsonObject()
@@ -91,7 +91,7 @@ final class MineSkinClient {
         return null;
     }
 
-    private JsonObject awaitJob(String jobId) throws Exception {
+    private JsonObject awaitJob(String jobId) throws IOException, InterruptedException {
         URI uri = URI.create("https://api.mineskin.org/v2/queue/" + jobId);
         long deadline = System.nanoTime() + Duration.ofSeconds(90).toNanos();
         while (System.nanoTime() < deadline) {

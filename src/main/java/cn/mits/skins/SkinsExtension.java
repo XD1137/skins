@@ -9,6 +9,7 @@ import net.minestom.server.event.player.PlayerSkinInitEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.kyori.adventure.text.Component;
 
+import java.io.IOException;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,7 +36,8 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
     private SkinPreferenceStore preferences;
 
     @Override
-    public void onEnable() throws Exception {
+    public void onEnable() throws IOException {
+        LobbyApiCompatibility.verify();
         var skinDirectory = java.nio.file.Path.of("plugins", "Login-Hall", "skins");
         config = CustomSkinConfig.load(skinDirectory);
         diskCache = new SkinCache(config.cacheDirectory());
@@ -125,7 +127,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                                 System.currentTimeMillis() + SKIN_CACHE_MILLIS));
                         applySkin(player, skin);
                         player.sendMessage(Component.text("§a已应用 " + target + " 的正版皮肤。"));
-                    } catch (Exception error) {
+                    } catch (IOException | RuntimeException error) {
                         player.sendMessage(Component.text("§c获取正版皮肤失败：" + error.getMessage()));
                     }
                 });
@@ -141,7 +143,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
             case "reset" -> {
                 try {
                     preferences.clear(player.getUsername());
-                } catch (Exception error) {
+                } catch (IOException error) {
                     player.sendMessage(Component.text("§c重置失败：" + error.getMessage()));
                     return;
                 }
@@ -168,7 +170,8 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                         System.currentTimeMillis() + SKIN_CACHE_MILLIS));
                 applySkin(player, skin);
                 player.sendMessage(Component.text("§a皮肤已更新！"));
-            } catch (Exception error) {
+            } catch (IOException | InterruptedException | RuntimeException error) {
+                if (error instanceof InterruptedException) Thread.currentThread().interrupt();
                 player.sendMessage(Component.text("§c皮肤生成失败：" + error.getMessage()));
             }
         });
@@ -185,7 +188,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
         try {
             CustomSkinSource source = config.sourceFor(username);
             return source == null ? null : diskCache.read(username, source);
-        } catch (Exception error) {
+        } catch (RuntimeException error) {
             System.err.println("[Skins] Invalid custom skin for " + username + ": " + error.getMessage());
             return null;
         }
@@ -208,8 +211,12 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                 cache.put(key, new CachedSkin(skin, System.currentTimeMillis()
                         + (skin == null ? MISS_CACHE_MILLIS : SKIN_CACHE_MILLIS)));
                 created.complete(skin);
-            } catch (Throwable error) {
+            } catch (IOException | InterruptedException | RuntimeException error) {
+                if (error instanceof InterruptedException) Thread.currentThread().interrupt();
                 created.completeExceptionally(error);
+            } catch (Error error) {
+                created.completeExceptionally(error);
+                throw error;
             } finally {
                 pending.remove(key, created);
             }
@@ -217,7 +224,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
         return created;
     }
 
-    private PlayerSkin resolve(String username) throws Exception {
+    private PlayerSkin resolve(String username) throws IOException, InterruptedException {
         CustomSkinSource source = config.sourceFor(username);
         if (source != null) {
             PlayerSkin saved = diskCache.read(username, source);
@@ -226,7 +233,10 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                 PlayerSkin generated = mineSkin.generate(source);
                 diskCache.write(username, source, generated);
                 return generated;
-            } catch (Exception error) {
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw error;
+            } catch (IOException | RuntimeException error) {
                 System.err.println("[Skins] URL skin failed; falling back to Mojang: " + error);
             }
         }
