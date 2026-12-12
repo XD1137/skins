@@ -36,6 +36,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
 
     @Override
     public void onEnable() throws Exception {
+        LobbyApiCompatibility.verify();
         var skinDirectory = java.nio.file.Path.of("plugins", "Login-Hall", "skins");
         config = CustomSkinConfig.load(skinDirectory);
         diskCache = new SkinCache(config.cacheDirectory());
