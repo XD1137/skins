@@ -10,6 +10,8 @@ repositories {
 }
 
 dependencies {
+    testImplementation('org.junit.jupiter:junit-jupiter:5.11.4')
+    testRuntimeOnly('org.junit.platform:junit-platform-launcher:1.11.4')
     // Login-Hall supplies Minestom and the LobbyExtension API at runtime.
     compileOnly('net.minestom:minestom:2026.05.17-1.21.11')
     compileOnly('com.google.code.gson:gson:2.13.2')
@@ -21,6 +23,10 @@ java {
     }
 }
 
+tasks.test {
+    useJUnitPlatform()
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 25
@@ -28,4 +34,6 @@ tasks.withType(JavaCompile).configureEach {
 
 jar {
     archiveFileName = 'skins-plugin.jar'
+    // The Login-Hall parent classloader supplies the canonical SPI.
+    exclude 'cn/mits/loginhall/api/**'
 }
