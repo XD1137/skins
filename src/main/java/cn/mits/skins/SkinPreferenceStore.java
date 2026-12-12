@@ -4,16 +4,18 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minestom.server.entity.PlayerSkin;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Locale;
 
 final class SkinPreferenceStore {
     private final Path directory;
-    SkinPreferenceStore(Path directory) throws Exception {
+    SkinPreferenceStore(Path directory) throws IOException {
         this.directory = directory.resolve("preferences");
         Files.createDirectories(this.directory);
     }
@@ -30,7 +32,7 @@ final class SkinPreferenceStore {
         try {
             JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
             return new PlayerSkin(json.get("value").getAsString(), json.get("signature").getAsString());
-        } catch (Exception error) {
+        } catch (NoSuchAlgorithmException error) {
             System.err.println("[Skins] Invalid saved preference for " + username + ": " + error.getMessage());
             return null;
         }
