@@ -5,7 +5,6 @@ import com.google.gson.JsonParser;
 import net.minestom.server.entity.PlayerSkin;
 
 import java.io.IOException;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,7 +32,7 @@ final class SkinCache {
                 return null;
             }
             return new PlayerSkin(json.get("value").getAsString(), json.get("signature").getAsString());
-        } catch (NoSuchAlgorithmException error) {
+        } catch (IOException | RuntimeException error) {
             System.err.println("[Skins] Ignoring invalid skin cache " + file + ": " + error.getMessage());
             return null;
         }
@@ -57,7 +56,7 @@ final class SkinCache {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8));
             return directory.resolve(HexFormat.of().formatHex(digest) + ".json");
-        } catch (Exception error) {
+        } catch (NoSuchAlgorithmException error) {
             throw new IllegalStateException("SHA-256 is unavailable", error);
         }
     }
