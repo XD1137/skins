@@ -34,8 +34,11 @@ jobs:
         with:
           gradle-version: '9.1.0'
 
+      - name: Copy Login-Hall for isolated Gradle build
+        run: cp -a Login-Hall /tmp/Login-Hall
+
       - name: Publish Login-Hall API
-        run: gradle -p Login-Hall publishToMavenLocal
+        run: gradle -p /tmp/Login-Hall publishToMavenLocal
 
       - name: Build plugin
         run: gradle build
