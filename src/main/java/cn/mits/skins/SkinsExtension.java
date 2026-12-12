@@ -36,7 +36,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
     private SkinPreferenceStore preferences;
 
     @Override
-    public void onEnable() throws Exception {
+    public void onEnable() throws IOException {
         LobbyApiCompatibility.verify();
         var skinDirectory = java.nio.file.Path.of("plugins", "Login-Hall", "skins");
         config = CustomSkinConfig.load(skinDirectory);
@@ -210,7 +210,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                 cache.put(key, new CachedSkin(skin, System.currentTimeMillis()
                         + (skin == null ? MISS_CACHE_MILLIS : SKIN_CACHE_MILLIS)));
                 created.complete(skin);
-            } catch (Exception error) {
+            } catch (IOException | RuntimeException error) {
                 created.completeExceptionally(error);
             } catch (Error error) {
                 created.completeExceptionally(error);
