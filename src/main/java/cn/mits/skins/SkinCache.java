@@ -5,10 +5,12 @@ import com.google.gson.JsonParser;
 import net.minestom.server.entity.PlayerSkin;
 
 import java.io.IOException;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 final class SkinCache {
@@ -31,7 +33,7 @@ final class SkinCache {
                 return null;
             }
             return new PlayerSkin(json.get("value").getAsString(), json.get("signature").getAsString());
-        } catch (Exception error) {
+        } catch (NoSuchAlgorithmException error) {
             System.err.println("[Skins] Ignoring invalid skin cache " + file + ": " + error.getMessage());
             return null;
         }
