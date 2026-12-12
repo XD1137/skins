@@ -126,7 +126,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                                 System.currentTimeMillis() + SKIN_CACHE_MILLIS));
                         applySkin(player, skin);
                         player.sendMessage(Component.text("§a已应用 " + target + " 的正版皮肤。"));
-                    } catch (Exception error) {
+                    } catch (IOException | RuntimeException error) {
                         player.sendMessage(Component.text("§c获取正版皮肤失败：" + error.getMessage()));
                     }
                 });
@@ -142,7 +142,7 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
             case "reset" -> {
                 try {
                     preferences.clear(player.getUsername());
-                } catch (Exception error) {
+                } catch (IOException error) {
                     player.sendMessage(Component.text("§c重置失败：" + error.getMessage()));
                     return;
                 }
@@ -209,8 +209,11 @@ public final class SkinsExtension implements cn.mits.loginhall.api.LobbyExtensio
                 cache.put(key, new CachedSkin(skin, System.currentTimeMillis()
                         + (skin == null ? MISS_CACHE_MILLIS : SKIN_CACHE_MILLIS)));
                 created.complete(skin);
-            } catch (Throwable error) {
+                        } catch (Exception error) {
                 created.completeExceptionally(error);
+            } catch (Error error) {
+                created.completeExceptionally(error);
+                throw error;
             } finally {
                 pending.remove(key, created);
             }
