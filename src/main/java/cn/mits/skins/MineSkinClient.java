@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import net.minestom.server.entity.PlayerSkin;
 
 import java.io.IOException;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -30,7 +31,7 @@ final class MineSkinClient {
         this.apiKey = apiKey;
     }
 
-    PlayerSkin generate(CustomSkinSource source) throws Exception {
+    PlayerSkin generate(CustomSkinSource source) throws IOException, InterruptedException {
         HttpRequest request = urlRequest(source);
         JsonObject response = send(request);
         JsonObject skin = response.has("skin") && response.get("skin").isJsonObject()
