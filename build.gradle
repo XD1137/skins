@@ -10,6 +10,9 @@ repositories {
 }
 
 dependencies {
+    // Published by Login-Hall; the embedded host supplies this SPI at runtime.
+    compileOnly('cn.mits:login-hall-api:1.1.0')
+    testRuntimeOnly('cn.mits:login-hall-api:1.1.0')
     testImplementation('org.junit.jupiter:junit-jupiter:5.11.4')
     testRuntimeOnly('org.junit.platform:junit-platform-launcher:1.11.4')
     // Login-Hall supplies Minestom and the LobbyExtension API at runtime.
